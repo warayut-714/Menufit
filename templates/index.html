@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MenuFit - Personalized Health Food & Recipes</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;600&display=swap" rel="stylesheet">
+    <style>
+        body { background-color: #121212; color: #ffffff; font-family: 'Kanit', sans-serif; }
+        .card { background-color: #1e1e1e; border: 1px solid #333; color: #fff; border-radius: 14px; overflow: hidden; transition: transform 0.2s, border-color 0.2s; }
+        .card:hover { transform: translateY(-5px); border-color: #555; }
+        .card.is-fav { border: 2px solid #ffc107; box-shadow: 0 0 15px rgba(255, 193, 7, 0.2); }
+        .card-img-top { height: 180px; object-fit: cover; }
+        .fav-btn { position: absolute; top: 10px; right: 10px; background: rgba(0,0,0,0.65); border: none; border-radius: 50%; width: 38px; height: 38px; font-size: 1.2rem; cursor: pointer; transition: transform 0.15s; }
+        .fav-btn:hover { transform: scale(1.15); }
+        .fav-ribbon { position: absolute; top: 10px; left: 10px; background: #ffc107; color: #000; font-weight: 600; font-size: 0.78rem; padding: 3px 10px; border-radius: 20px; }
+        .fit-box { background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%); border-radius: 12px; padding: 15px 20px; margin-bottom: 25px; }
+        .modal-content { background-color: #1e1e1e; color: #fff; border: 1px solid #444; }
+        .form-control, .form-select { background-color: #2b2b2b; border: 1px solid #444; color: #fff; }
+        .form-control:focus, .form-select:focus { background-color: #333; color: #fff; border-color: #0d6efd; box-shadow: none; }
+    </style>
+</head>
+<body class="p-4">
+    <div class="container">
+        <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+            <h1 class="fw-bold m-0" id="app-title">MenuFit</h1>
+            <div id="auth-controls" class="d-flex align-items-center gap-2"></div>
+        </div>
+
+        <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+            <div>
+                <button class="btn btn-outline-warning me-2" onclick="switchPersona('muscle_builder')">🏋️ สายสร้างกล้ามเนื้อ</button>
+                <button class="btn btn-outline-success" onclick="switchPersona('keto_diabetes')">🌿 สายคุมน้ำตาล/Keto</button>
+            </div>
+            <div id="admin-controls"></div>
+        </div>
+
+        <div class="fit-box d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <div><a href="/auth/google_fit" class="btn btn-primary fw-bold">🔗 เชื่อมต่อ Google Fit ดึงค่าแคลอรีอัตโนมัติ</a></div>
+            <div id="fitness-status" class="fs-5"><span class="badge bg-secondary">กำลังโหลดข้อมูลสุขภาพ...</span></div>
+        </div>
+
+        <div class="mb-3"><span id="persona-badge" class="badge bg-danger fs-6"></span></div>
+        <div class="row g-4" id="food-list"></div>
+    </div>
+
+    <!-- Modal สูตรอาหาร -->
+    <div class="modal fade" id="recipeModal" tabindex="-1">
+        <div class="modal-dialog modal-lg modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header border-secondary">
+                    <h5 class="modal-title fw-bold" id="recipeModalTitle">สูตรอาหาร</h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <img id="recipeModalImg" src="" class="w-100 rounded mb-3" style="max-height: 260px; object-fit: cover;">
+                    <div class="mb-3" id="recipeModalMacros"></div>
+                    <h6 class="text-warning fw-bold">🛒 วัตถุดิบและส่วนผสม:</h6>
+                    <p id="recipeModalIngredients" class="bg-dark p-3 rounded border border-secondary"></p>
+                    <h6 class="text-info fw-bold">👨‍🍳 ขั้นตอนการทำ:</h6>
+                    <p id="recipeModalInstructions" class="bg-dark p-3 rounded border border-secondary" style="white-space: pre-line;"></p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Login / Register -->
+    <div class="modal fade" id="authModal" tabindex="-1">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header border-secondary">
+                    <h5 class="modal-title fw-bold">เข้าสู่ระบบ MenuFit</h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div id="authAlert" class="alert alert-danger d-none"></div>
+                    <div class="mb-3"><label class="form-label">ชื่อผู้ใช้ (Username)</label><input type="text" id="authUsername" class="form-control"></div>
+                    <div class="mb-3"><label class="form-label">รหัสผ่าน (Password)</label><input type="password" id="authPassword" class="form-control"></div>
+                    <div class="d-grid gap-2">
+                        <button class="btn btn-primary fw-bold" onclick="submitLogin()">เข้าสู่ระบบ</button>
+                        <button class="btn btn-outline-light" onclick="submitRegister()">สมัครสมาชิกใหม่ (บัญชีผู้ใช้ทั่วไป)</button>
+                    </div>
+                    <hr class="border-secondary">
+                    <small class="text-muted">💡 บัญชี Admin เริ่มต้น: <b>admin</b> / รหัสผ่าน: <b>admin1234</b></small>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Admin เพิ่มเมนู -->
+    <div class="modal fade" id="addFoodModal" tabindex="-1">
+        <div class="modal-dialog modal-lg modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header border-secondary">
+                    <h5 class="modal-title fw-bold text-warning">➕ เพิ่มเมนูอาหารและสูตรการทำ (Admin)</h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="row g-3">
+                        <div class="col-md-6"><label class="form-label">ชื่อเมนูอาหาร *</label><input type="text" id="newFoodName" class="form-control"></div>
+                        <div class="col-md-6"><label class="form-label">หมวดหมู่ย่อย *</label><input type="text" id="newFoodCategory" class="form-control"></div>
+                        <div class="col-md-6"><label class="form-label">กลุ่มเป้าหมาย *</label><select id="newFoodPersona" class="form-select"><option value="muscle_builder">🏋️ สายสร้างกล้ามเนื้อ</option><option value="keto_diabetes">🌿 สายคุมน้ำตาล/Keto</option></select></div>
+                        <div class="col-md-6"><label class="form-label">ลิงก์รูปภาพ (URL)</label><input type="text" id="newFoodImage" class="form-control"></div>
+                        <div class="col-3"><label class="form-label">แคลอรี *</label><input type="number" id="newFoodCal" class="form-control" value="400"></div>
+                        <div class="col-3"><label class="form-label">โปรตีน (g) *</label><input type="number" id="newFoodPro" class="form-control" value="35"></div>
+                        <div class="col-3"><label class="form-label">คาร์บ (g) *</label><input type="number" id="newFoodCarb" class="form-control" value="20"></div>
+                        <div class="col-3"><label class="form-label">ไขมัน (g) *</label><input type="number" id="newFoodFat" class="form-control" value="10"></div>
+                        <div class="col-12"><label class="form-label">วัตถุดิบและส่วนผสม *</label><textarea id="newFoodIngredients" class="form-control" rows="2"></textarea></div>
+                        <div class="col-12"><label class="form-label">ขั้นตอนการทำอาหาร *</label><textarea id="newFoodInstructions" class="form-control" rows="4"></textarea></div>
+                    </div>
+                </div>
+                <div class="modal-footer border-secondary">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">ยกเลิก</button>
+                    <button type="button" class="btn btn-success fw-bold" onclick="submitNewFood()">💾 บันทึกเมนูลงฐานข้อมูล</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        let currentPersona = 'muscle_builder';
+        let currentFoods = [];
+        let isLoggedIn = false;
+        let currentUserRole = null;
+
+        function checkAuthStatus() {
+            fetch('/api/auth/status').then(res => res.json()).then(data => {
+                isLoggedIn = data.logged_in;
+                currentUserRole = data.logged_in ? data.role : null;
+                const authDiv = document.getElementById('auth-controls');
+                const adminDiv = document.getElementById('admin-controls');
+                if (data.logged_in) {
+                    const roleBadge = data.role === 'admin' ? '<span class="badge bg-warning text-dark">ADMIN</span>' : '<span class="badge bg-info text-dark">MEMBER</span>';
+                    authDiv.innerHTML = `<span>สวัสดี, <strong>${data.username}</strong> ${roleBadge}</span> <button class="btn btn-sm btn-outline-danger" onclick="logout()">ออกจากระบบ</button>`;
+                    adminDiv.innerHTML = data.role === 'admin' ? `<button class="btn btn-warning fw-bold" data-bs-toggle="modal" data-bs-target="#addFoodModal">➕ เพิ่มเมนู & สูตรอาหาร</button>` : '';
+                } else {
+                    authDiv.innerHTML = `<button class="btn btn-outline-light fw-bold" data-bs-toggle="modal" data-bs-target="#authModal">🔐 เข้าสู่ระบบ / สมัครสมาชิก</button>`;
+                    adminDiv.innerHTML = '';
+                }
+                loadRecommendations(currentPersona);
+            });
+        }
+
+        function submitLogin() {
+            fetch('/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: document.getElementById('authUsername').value, password: document.getElementById('authPassword').value }) })
+            .then(res => res.json()).then(data => { if (data.status === 'success') { bootstrap.Modal.getInstance(document.getElementById('authModal')).hide(); checkAuthStatus(); } else { showAuthError(data.message); } });
+        }
+
+        function submitRegister() {
+            fetch('/api/register', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: document.getElementById('authUsername').value, password: document.getElementById('authPassword').value }) })
+            .then(res => res.json()).then(data => { if (data.status === 'success') { bootstrap.Modal.getInstance(document.getElementById('authModal')).hide(); checkAuthStatus(); } else { showAuthError(data.message); } });
+        }
+
+        function logout() { fetch('/api/logout', { method: 'POST' }).then(() => checkAuthStatus()); }
+        function showAuthError(msg) { const b = document.getElementById('authAlert'); b.innerText = msg; b.classList.remove('d-none'); }
+
+        function loadRecommendations(persona) {
+            currentPersona = persona;
+            fetch('/api/recommendations', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ persona }) })
+            .then(res => res.json()).then(data => {
+                currentFoods = data.items;
+                document.getElementById('app-title').innerText = data.theme.title;
+                document.getElementById('persona-badge').innerText = data.theme.badge;
+                const listContainer = document.getElementById('food-list');
+                listContainer.innerHTML = '';
+                data.items.forEach((item, index) => {
+                    const deleteBtn = currentUserRole === 'admin'
+                        ? `<button class="btn btn-outline-danger btn-sm fw-bold" onclick="deleteFood(${item.id}, '${item.name.replace(/'/g, "\\'")}')">🗑️ ลบ</button>`
+                        : '';
+                    listContainer.innerHTML += `
+                        <div class="col-md-4 col-lg-3">
+                            <div class="card h-100 shadow-sm position-relative ${item.is_favorite ? 'is-fav' : ''}">
+                                ${item.is_favorite ? '<span class="fav-ribbon">⭐ เมนูแนะนำโปรดของคุณ</span>' : ''}
+                                <button class="fav-btn" onclick="toggleFavorite(${item.id})">${item.is_favorite ? '❤️' : '🤍'}</button>
+                                <img src="${item.image}" class="card-img-top" alt="${item.name}">
+                                <div class="card-body d-flex flex-column justify-content-between">
+                                    <div>
+                                        <span class="badge bg-danger mb-2">${item.category}</span>
+                                        <h5 class="card-title fw-bold">${item.name}</h5>
+                                        <p class="text-warning mb-1">🔥 ${item.calories} kcal</p>
+                                        <small class="text-secondary d-block mb-3">💪 โปรตีน: ${item.protein}g | 🍞 คาร์บ: ${item.carbs}g | 🥑 ไขมัน: ${item.fat}g</small>
+                                    </div>
+                                    <div class="d-flex gap-2">
+                                        <button class="btn btn-outline-info btn-sm flex-grow-1 fw-bold" onclick="openRecipeModal(${index})">📖 ดูสูตรและวิธีทำ</button>
+                                        ${deleteBtn}
+                                    </div>
+                                </div>
+                            </div>
+                        </div>`;
+                });
+            });
+        }
+
+        function switchPersona(persona) { loadRecommendations(persona); }
+
+        function toggleFavorite(foodId) {
+            if (!isLoggedIn) { new bootstrap.Modal(document.getElementById('authModal')).show(); showAuthError("กรุณาเข้าสู่ระบบก่อนกด Favorite เมนูอาหาร"); return; }
+            fetch(`/api/favorite/${foodId}`, { method: 'POST' }).then(res => res.json()).then(data => { if (data.status === 'success') loadRecommendations(currentPersona); });
+        }
+
+        function openRecipeModal(index) {
+            const item = currentFoods[index];
+            document.getElementById('recipeModalTitle').innerText = item.name;
+            document.getElementById('recipeModalImg').src = item.image;
+            document.getElementById('recipeModalMacros').innerHTML = `<span class="badge bg-warning text-dark me-1">🔥 ${item.calories} kcal</span> <span class="badge bg-primary me-1">💪 โปรตีน ${item.protein}g</span> <span class="badge bg-secondary me-1">🍞 คาร์บ ${item.carbs}g</span> <span class="badge bg-success">🥑 ไขมัน ${item.fat}g</span>`;
+            document.getElementById('recipeModalIngredients').innerText = item.ingredients;
+            document.getElementById('recipeModalInstructions').innerText = item.instructions;
+            new bootstrap.Modal(document.getElementById('recipeModal')).show();
+        }
+
+        function submitNewFood() {
+            const payload = {
+                name: document.getElementById('newFoodName').value, category: document.getElementById('newFoodCategory').value,
+                suitable_for: document.getElementById('newFoodPersona').value, image: document.getElementById('newFoodImage').value,
+                calories: document.getElementById('newFoodCal').value, protein: document.getElementById('newFoodPro').value,
+                carbs: document.getElementById('newFoodCarb').value, fat: document.getElementById('newFoodFat').value,
+                ingredients: document.getElementById('newFoodIngredients').value, instructions: document.getElementById('newFoodInstructions').value
+            };
+            fetch('/api/admin/add_food', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) })
+            .then(res => res.json()).then(data => { if (data.status === 'success') { alert(data.message); bootstrap.Modal.getInstance(document.getElementById('addFoodModal')).hide(); loadRecommendations(currentPersona); } else { alert(data.message); } });
+        }
+
+        function deleteFood(foodId, foodName) {
+            if (!confirm(`คุณแน่ใจหรือไม่ว่าต้องการลบเมนู "${foodName}"?`)) return;
+            fetch(`/api/admin/delete_food/${foodId}`, { method: 'DELETE' })
+            .then(res => res.json())
+            .then(data => {
+                if (data.status === 'success') {
+                    alert(data.message);
+                    loadRecommendations(currentPersona);
+                } else {
+                    alert(data.message);
+                }
+            });
+        }
+
+        function loadFitnessSummary() {
+            fetch('/api/user_fitness_summary').then(res => res.json()).then(data => {
+                document.getElementById('fitness-status').innerHTML = data.connected
+                    ? `<span class="badge bg-success fs-5">🔥 วันนี้เผาผลาญไปแล้ว: <strong>${data.calories_burned_today}</strong> kcal</span>`
+                    : `<span class="badge bg-secondary">ยังไม่ได้เชื่อมต่อ Google Fit</span>`;
+            });
+        }
+
+        checkAuthStatus();
+        loadFitnessSummary();
+    </script>
+</body>
+</html>
